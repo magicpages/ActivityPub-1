@@ -60,14 +60,25 @@ export class FediverseBridge {
     ) {
         const ctx = this.fedifyContextFactory.getFedifyContext();
 
-        await ctx.sendActivity(
-            { username: account.username },
-            {
-                id: recipient.apId,
-                inboxId: recipient.apInbox,
-            },
-            activity,
-        );
+        try {
+            await ctx.sendActivity(
+                { username: account.username },
+                {
+                    id: recipient.apId,
+                    inboxId: recipient.apInbox,
+                },
+                activity,
+            );
+        } catch (error) {
+            // Log federation error but don't throw to prevent HTTP 500 responses
+            // when running in synchronous federation mode (USE_MQ=false)
+            console.warn(`Failed to send activity to inbox ${recipient.apInbox}:`, {
+                error: error instanceof Error ? error.message : String(error),
+                activityType: activity.constructor.name,
+                actorUsername: account.username,
+                recipientId: recipient.apId,
+            });
+        }
     }
 
     private async sendActivityToFollowers(
@@ -76,14 +87,25 @@ export class FediverseBridge {
     ) {
         const ctx = this.fedifyContextFactory.getFedifyContext();
 
-        await ctx.sendActivity(
-            { username: account.username },
-            'followers',
-            activity,
-            {
-                preferSharedInbox: true,
-            },
-        );
+        try {
+            await ctx.sendActivity(
+                { username: account.username },
+                'followers',
+                activity,
+                {
+                    preferSharedInbox: true,
+                },
+            );
+        } catch (error) {
+            // Log federation error but don't throw to prevent HTTP 500 responses
+            // when running in synchronous federation mode (USE_MQ=false)
+            console.warn(`Failed to send activity to followers:`, {
+                error: error instanceof Error ? error.message : String(error),
+                activityType: activity.constructor.name,
+                actorUsername: account.username,
+                actorId: account.apId,
+            });
+        }
     }
 
     private async handlePostCreated(event: PostCreatedEvent) {
